@@ -1,0 +1,25 @@
+{
+  "name": "tontine-digitale-backend",
+  "version": "2.0.0",
+  "description": "Backend MVC - Plateforme de tontine digitale (OTP+mot de passe, KYC, OCR/reconnaissance faciale, anti-fraude, parrainage, admin exclusif, Mobile Money multi-opérateurs)",
+  "main": "src/server.js",
+  "scripts": {
+    "demo": "node src/demo/demo-full-flow.js",
+    "demo:tontine": "node src/demo/demo-tontine-cycle.js",
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "cors": "^2.8.5",
+    "helmet": "^7.1.0",
+    "express-rate-limit": "^7.2.0",
+    "pg": "^8.11.5",
+    "node-cron": "^3.0.3",
+    "bullmq": "^5.7.0",
+    "ioredis": "^5.4.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
