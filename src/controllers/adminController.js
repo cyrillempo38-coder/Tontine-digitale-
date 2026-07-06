@@ -28,6 +28,12 @@ function createAdminController({ adminService, analyticsService }) {
     async listUsers(req, res, next) {
       try { res.json(await adminService.listUsers()); } catch (err) { next(err); }
     },
+    async createClient(req, res, next) {
+      try {
+        const { fullName, phone, temporaryPassword, country, momoProvider, documentType, documentNumber, autoApprove } = req.body;
+        res.status(201).json(await adminService.createClientAccount(req.user.sub, { fullName, phone, temporaryPassword, country, momoProvider, documentType, documentNumber, autoApprove }));
+      } catch (err) { next(err); }
+    },
     async dashboardStats(req, res, next) {
       try { res.json(await analyticsService.dashboardStats()); } catch (err) { next(err); }
     },

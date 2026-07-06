@@ -11,6 +11,7 @@ function adminRoutes({ adminController, requireAuth, requireAdmin }) {
   router.post('/users/:userId/reactivate', adminController.reactivateUser);
   router.post('/users/:userId/force-logout', adminController.forceLogout);
   router.get('/users', adminController.listUsers);
+  router.post('/clients', adminController.createClient);
   router.get('/dashboard', adminController.dashboardStats);
   return router;
 }

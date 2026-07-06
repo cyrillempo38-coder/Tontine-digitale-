@@ -35,6 +35,19 @@ function createPaymentController({ paymentService, userRepository, authService }
         res.json(result);
       } catch (err) { next(err); }
     },
+
+    /** Transfert P2P : frais quasi nuls si même opérateur + même devise que le destinataire. */
+    async transfer(req, res, next) {
+      try {
+        const { receiverPhone, amount } = req.body;
+        const sender = await userRepository.findById(req.user.sub);
+        const receiver = await userRepository.findByPhone(receiverPhone);
+        if (!receiver) return res.status(404).json({ message: 'Destinataire introuvable.' });
+
+        const result = await paymentService.transferToUser({ sender, receiver, amount });
+        res.json(result);
+      } catch (err) { next(err); }
+    },
   };
 }
 

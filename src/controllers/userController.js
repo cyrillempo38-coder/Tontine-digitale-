@@ -10,6 +10,16 @@ function createUserController({ userRepository, walletRepository }) {
       } catch (err) { next(err); }
     },
 
+    async updateLanguage(req, res, next) {
+      try {
+        const { preferredLang } = req.body;
+        const allowed = ['fr', 'en', 'ar', 'es', 'pt'];
+        if (!allowed.includes(preferredLang)) return res.status(400).json({ message: `Langue invalide. Choix possibles : ${allowed.join(', ')}.` });
+        const user = await userRepository.updateLanguage(req.user.sub, preferredLang);
+        res.json({ preferredLang: user.preferred_lang });
+      } catch (err) { next(err); }
+    },
+
     async wallet(req, res, next) {
       try {
         res.json({ balance: walletRepository.getBalance(req.user.sub) });

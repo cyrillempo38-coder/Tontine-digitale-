@@ -1,0 +1,17 @@
+# Fichier de déploiement automatique pour Render.com (gratuit)
+# Render lit ce fichier tout seul dès que vous connectez votre dépôt GitHub :
+# aucune configuration manuelle à faire dans l'interface.
+services:
+  - type: web
+    name: tontine-digitale-backend
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node src/server.js
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true   # Render génère un secret aléatoire tout seul
+      - key: DATABASE_URL
+        sync: false            # à coller vous-même (fourni par Supabase)
+      - key: NODE_VERSION
+        value: 20

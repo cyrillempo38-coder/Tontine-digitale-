@@ -14,7 +14,9 @@ CREATE TABLE users (
   phone           VARCHAR(30) UNIQUE NOT NULL,
   password_hash   TEXT NOT NULL,
   country         VARCHAR(80),
-  momo_provider   VARCHAR(20) CHECK (momo_provider IN ('MTN','ORANGE','MOOV','AIRTEL','VODAFONE','AIRTELTIGO')),
+  country_code    VARCHAR(2),  -- ISO 3166-1 alpha-2 (ex: GH, CI, SN...) — voir config/countryConfig.js
+  currency        VARCHAR(3),  -- ISO 4217 (ex: GHS, XOF, XAF, NGN) — dérivé automatiquement du pays
+  momo_provider   VARCHAR(20) CHECK (momo_provider IN ('MTN','ORANGE','MOOV','AIRTEL','VODAFONE','AIRTELTIGO','FREE','EXPRESSO','TOGOCOM','TELECEL','GLO','9MOBILE')),
   role            VARCHAR(20) NOT NULL DEFAULT 'USER' CHECK (role IN ('USER','ADMIN','SUPPORT')),
   -- Statuts détaillés : PENDING (inscrit, OTP non vérifié) -> PENDING_KYC (OTP ok, KYC à soumettre)
   -- -> PENDING_REVIEW (KYC soumis, en attente d'un admin) -> ACTIVE -> SUSPENDED / CLOSED / REJECTED

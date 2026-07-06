@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { fraudDetection } = require('./aiFraudService');
+const { evaluateTransfer } = require('./transferCompatibilityService');
 
 /**
  * Payment Service — dépôts et retraits Mobile Money.
@@ -66,6 +67,41 @@ class PaymentService {
     const tx = { id: `tx-${crypto.randomUUID()}`, userId, type: 'WITHDRAWAL', amount, provider, momoTransactionId: result.transactionId, idempotencyKey, risk: risk.risk, reviewRequired: false, status: result.status, createdAt: new Date().toISOString() };
     this.walletRepository.recordTransaction(tx);
     return { ...tx, fraud: risk };
+  }
+
+  /**
+   * Transfert d'argent entre DEUX utilisateurs (ex: un membre qui envoie de
+   * l'argent à un autre membre). C'est ici que la règle "même réseau + même
+   * devise = frais quasi nuls" s'applique — un retrait vers son PROPRE numéro
+   * (méthode withdraw ci-dessus) n'en a pas besoin puisque l'expéditeur et le
+   * destinataire sont la même personne.
+   */
+  async transferToUser({ sender, receiver, amount }) {
+    const evaluation = evaluateTransfer(
+      { provider: sender.momo_provider, currency: sender.currency },
+      { provider: receiver.momo_provider, currency: receiver.currency },
+      amount
+    );
+
+    if (evaluation.requiresManualReview) {
+      const tx = {
+        id: `tx-${crypto.randomUUID()}`, type: 'TRANSFER', fromUserId: sender.id, toUserId: receiver.id,
+        amount, fee: evaluation.feeAmount, tier: evaluation.tier, status: 'HELD_FOR_REVIEW', createdAt: new Date().toISOString(),
+      };
+      this.walletRepository.recordTransaction(tx);
+      return { ...tx, evaluation, message: 'Transfert avec conversion de devise mis en attente de validation manuelle.' };
+    }
+
+    const idempotencyKey = `transfer-${sender.id}-${receiver.id}-${Date.now()}`;
+    const result = await this.mobileMoneyService.withdraw({ idempotencyKey, phone: receiver.phone, provider: receiver.momo_provider, amount: evaluation.netAmount });
+
+    const tx = {
+      id: `tx-${crypto.randomUUID()}`, type: 'TRANSFER', fromUserId: sender.id, toUserId: receiver.id,
+      amount, fee: evaluation.feeAmount, netAmount: evaluation.netAmount, tier: evaluation.tier,
+      momoTransactionId: result.transactionId, status: result.status, createdAt: new Date().toISOString(),
+    };
+    this.walletRepository.recordTransaction(tx);
+    return { ...tx, evaluation };
   }
 }
 

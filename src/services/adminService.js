@@ -85,6 +85,40 @@ class AdminService {
   async listUsers() {
     return this.userRepository.listAll();
   }
+
+  /**
+   * Création d'un compte PAR L'ADMIN, pour un client qui ne s'inscrit pas
+   * lui-même. L'admin saisit directement les informations (nom, téléphone,
+   * document d'identité) et le compte peut être activé immédiatement — sans
+   * passer par l'auto-inscription/OTP/KYC du client.
+   *
+   * Le client reçoit ensuite un mot de passe temporaire (à communiquer par
+   * vos soins, ex: SMS/WhatsApp) et se connecte normalement (mot de passe + OTP).
+   */
+  async createClientAccount(adminId, { fullName, phone, temporaryPassword, country, momoProvider, documentType, documentNumber, autoApprove = true }) {
+    await this._requireAdmin(adminId);
+
+    const existing = await this.userRepository.findByPhone(phone);
+    if (existing) throw new Error('Un compte existe déjà avec ce numéro.');
+
+    const { hashPassword } = require('./authService');
+    const user = await this.userRepository.create({ fullName, phone, passwordHash: hashPassword(temporaryPassword), country, momoProvider });
+
+    let kycDoc = null;
+    if (documentType && documentNumber) {
+      kycDoc = await this.kycRepository.create({ userId: user.id, documentType, documentNumber, documentImage: null, selfieImage: null, ocrExtracted: null, facialScore: null });
+    }
+
+    if (autoApprove) {
+      await this.userRepository.updateStatus(user.id, 'ACTIVE');
+      if (kycDoc) await this.kycRepository.review(kycDoc.id, { status: 'APPROVED', reviewedBy: adminId });
+    } else {
+      await this.userRepository.updateStatus(user.id, 'PENDING_REVIEW');
+    }
+
+    await this.auditLogRepository.record({ adminId, action: 'APPROVE_KYC', targetUserId: user.id, meta: { createdByAdmin: true } });
+    return { userId: user.id, status: (await this.userRepository.findById(user.id)).status, temporaryPassword };
+  }
 }
 
 module.exports = { AdminService };

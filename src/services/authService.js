@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { isProviderValidForCountry, currencyForCountry, getCountry } = require('../config/countryConfig');
 
 /**
  * Hachage de mot de passe — implémentation native (crypto.scrypt), sans
@@ -41,15 +42,27 @@ class AuthService {
 
   _hashOtp(code) { return crypto.createHash('sha256').update(code).digest('hex'); }
 
-  async register({ fullName, phone, password, country, momoProvider }) {
+  async register({ fullName, phone, password, countryCode, momoProvider, preferredLang = 'fr' }) {
     const existing = await this.userRepository.findByPhone(phone);
     if (existing) throw new Error('Un compte existe déjà avec ce numéro.');
     if (!password || password.length < 8) throw new Error('Le mot de passe doit contenir au moins 8 caractères.');
 
+    // Valide que l'opérateur choisi existe bien dans le pays sélectionné
+    // (ex: refuse "Vodafone" pour un utilisateur en Côte d'Ivoire)
+    const country = getCountry(countryCode); // lève une erreur si le pays n'est pas pris en charge
+    if (!isProviderValidForCountry(countryCode, momoProvider)) {
+      throw new Error(`${momoProvider} n'est pas disponible en ${country.name}. Opérateurs disponibles : ${country.providers.join(', ')}.`);
+    }
+    if (!['fr', 'en', 'ar', 'es', 'pt'].includes(preferredLang)) preferredLang = 'fr';
+
     const passwordHash = hashPassword(password);
-    const user = await this.userRepository.create({ fullName, phone, passwordHash, country, momoProvider });
+    const currency = currencyForCountry(countryCode);
+    const user = await this.userRepository.create({
+      fullName, phone, passwordHash, country: country.name, countryCode: countryCode.toUpperCase(),
+      momoProvider: momoProvider.toUpperCase(), currency, preferredLang,
+    });
     await this._issueOtp(phone, 'REGISTER');
-    return { userId: user.id, status: user.status };
+    return { userId: user.id, status: user.status, currency, country: country.name };
   }
 
   async _issueOtp(phone, purpose) {

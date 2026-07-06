@@ -17,11 +17,11 @@ function createUserRepository(pool) {
 class PgUserRepository {
   constructor(pool) { this.pool = pool; }
 
-  async create({ fullName, phone, passwordHash, country, momoProvider }) {
+  async create({ fullName, phone, passwordHash, country, countryCode, momoProvider, currency, preferredLang = 'fr' }) {
     const { rows } = await this.pool.query(
-      `INSERT INTO users (full_name, phone, password_hash, country, momo_provider, role, status)
-       VALUES ($1,$2,$3,$4,$5,'USER','PENDING') RETURNING *`,
-      [fullName, phone, passwordHash, country, momoProvider]
+      `INSERT INTO users (full_name, phone, password_hash, country, country_code, momo_provider, currency, preferred_lang, role, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'USER','PENDING') RETURNING *`,
+      [fullName, phone, passwordHash, country, countryCode, momoProvider, currency, preferredLang]
     );
     return rows[0];
   }
@@ -38,6 +38,11 @@ class PgUserRepository {
 
   async updateStatus(id, status) {
     const { rows } = await this.pool.query(`UPDATE users SET status = $1 WHERE id = $2 RETURNING *`, [status, id]);
+    return rows[0];
+  }
+
+  async updateLanguage(id, preferredLang) {
+    const { rows } = await this.pool.query(`UPDATE users SET preferred_lang = $1 WHERE id = $2 RETURNING *`, [preferredLang, id]);
     return rows[0];
   }
 
@@ -72,12 +77,12 @@ class PgUserRepository {
 class InMemoryUserRepository {
   constructor() { this.byId = new Map(); this.byPhone = new Map(); }
 
-  async create({ fullName, phone, passwordHash, country, momoProvider }) {
+  async create({ fullName, phone, passwordHash, country, countryCode, momoProvider, currency, preferredLang = 'fr' }) {
     const user = {
       id: `usr-${crypto.randomUUID()}`, full_name: fullName, phone, password_hash: passwordHash,
-      country, momo_provider: momoProvider, role: 'USER', status: 'PENDING',
+      country, country_code: countryCode, momo_provider: momoProvider, currency, role: 'USER', status: 'PENDING',
       token_version: 0, last_login_at: null, last_login_ip: null,
-      failed_login_attempts: 0, locked_until: null, preferred_lang: 'fr',
+      failed_login_attempts: 0, locked_until: null, preferred_lang: preferredLang,
       created_at: new Date().toISOString(),
     };
     this.byId.set(user.id, user);
@@ -91,6 +96,11 @@ class InMemoryUserRepository {
   async updateStatus(id, status) {
     const u = this.byId.get(id); if (!u) return null;
     u.status = status; return u;
+  }
+
+  async updateLanguage(id, preferredLang) {
+    const u = this.byId.get(id); if (!u) return null;
+    u.preferred_lang = preferredLang; return u;
   }
 
   async incrementTokenVersion(id) {
